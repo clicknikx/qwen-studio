@@ -1,0 +1,359 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Qwen Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=3.2.0">
+</head>
+<body>
+<div class="app">
+  <!-- ============================== TOP BAR ============================== -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true"><span></span></div>
+      <div><div class="brand-name">Qwen Studio</div><div class="brand-sub">Qwen-Image 2.1 · local</div></div>
+    </div>
+    <nav class="modes" id="modeTabs">
+      <button class="mode active" data-mode="create" title="Text to image (1)">Create</button>
+      <button class="mode" data-mode="edit" title="Edit & compose with up to 10 images (2)">Edit</button>
+      <button class="mode" data-mode="region" title="Local edit with mask, circles or painted marks (3)">Region</button>
+      <button class="mode" data-mode="tasks" title="Task presets (4)">Tasks</button>
+    </nav>
+    <div class="top-right">
+      <div class="chip" id="engineChip"><span class="dot"></span><span id="engineText">Connecting…</span></div>
+      <div class="chip mono" id="vramChip" title="GPU memory">—</div>
+      <button class="chip btn-chip" id="queueChip" title="Queue">Queue <b id="queueCount">0</b></button>
+      <button class="icon-btn" id="agentToggle" title="Agent (A)"><i data-ic="chat"></i> Agent</button>
+      <button class="icon-btn sq" id="settingsBtn" title="Settings"><i data-ic="sliders"></i></button>
+    </div>
+  </header>
+
+  <main class="layout" id="layout">
+    <!-- ============================== LEFT PANEL ============================== -->
+    <aside class="panel" id="leftPanel">
+      <!-- Tasks grid (tasks mode) -->
+      <section class="card hidden" id="tasksCard">
+        <div class="card-head"><span class="card-title">Presets</span><span class="muted" id="taskHint"></span></div>
+        <div class="task-grid" id="taskGrid"></div>
+        <div class="task-field hidden" id="taskFieldWrap">
+          <label class="lbl" id="taskFieldLabel">Text</label>
+          <input type="text" id="taskField" placeholder="">
+          <div class="muted small" id="taskHelp"></div>
+        </div>
+      </section>
+
+      <!-- Prompt -->
+      <section class="card" id="promptCard">
+        <div class="card-head">
+          <span class="card-title" id="promptTitle">Prompt</span>
+          <div class="head-actions">
+            <button class="ghost-btn" id="enhanceBtn" title="Rewrite the prompt with more detail (Lutheos)"><i data-ic="wand"></i><span>Enhance</span></button>
+            <button class="ghost-btn sq" id="clearPromptBtn" title="Clear prompt"><i data-ic="x"></i></button>
+          </div>
+        </div>
+        <textarea id="prompt" rows="5" placeholder="Describe the image. Put exact text in quotes: a café chalkboard that says &quot;FRESH BREAD DAILY&quot;…"></textarea>
+        <div class="tag-row hidden" id="tagRow"></div>
+        <div class="style-row" id="styleRow"></div>
+        <div class="final-prompt hidden" id="finalPrompt"></div>
+      </section>
+
+      <!-- References -->
+      <section class="card hidden" id="refsCard">
+        <div class="card-head">
+          <span class="card-title" id="refsTitle">Images <span class="badge" id="refCount">0/10</span></span>
+          <div class="head-actions">
+            <button class="ghost-btn" id="addFromCurrentBtn" title="Add the image shown in the viewport"><i data-ic="plus"></i>Current</button>
+            <button class="ghost-btn danger" id="clearRefsBtn">Clear</button>
+          </div>
+        </div>
+        <div class="ref-tray" id="refTray"></div>
+        <label class="dropzone" id="dropzone" for="fileInput">
+          <input type="file" id="fileInput" accept="image/*" multiple hidden>
+          <div class="dz-icon"><i data-ic="upload"></i></div>
+          <div><b>Drop, click or Ctrl+V</b><div class="muted small" id="dzHint">Image 1 is the edit target · PNG with alpha keeps transparency</div></div>
+        </label>
+      </section>
+
+      <!-- Region tools -->
+      <section class="card hidden" id="regionCard">
+        <div class="card-head"><span class="card-title">Region</span><span class="muted small">paint on the image</span></div>
+        <div class="seg" id="regionMethod">
+          <button class="active" data-v="mask" title="Original + separate mask (keeps the full original visible to the model)">Mask</button>
+          <button data-v="annotate" title="Draw circles / marks onto the image and describe them">Circles &amp; marks</button>
+        </div>
+        <div class="tool-row">
+          <div class="seg compact" id="regionTool">
+            <button class="active" data-v="brush" title="Brush (B)"><i data-ic="brush"></i></button>
+            <button data-v="ellipse" title="Circle (C)"><i data-ic="ellipse"></i></button>
+            <button data-v="eraser" title="Eraser (E)"><i data-ic="eraser"></i></button>
+          </div>
+          <div class="swatches" id="swatches">
+            <button class="sw active" data-c="#ff2d2d" style="--c:#ff2d2d" title="red"></button>
+            <button class="sw" data-c="#1f6bff" style="--c:#1f6bff" title="blue"></button>
+            <button class="sw" data-c="#19c24a" style="--c:#19c24a" title="green"></button>
+            <button class="sw" data-c="#ffd400" style="--c:#ffd400" title="yellow"></button>
+            <button class="sw" data-c="#ffffff" style="--c:#ffffff" title="white"></button>
+          </div>
+        </div>
+        <div class="row">
+          <label class="lbl">Brush <span class="mono" id="brushVal">48</span></label>
+          <input type="range" id="brushSize" min="4" max="240" value="48">
+        </div>
+        <div class="row-btns">
+          <button class="ghost-btn" id="undoBtn" title="Ctrl+Z"><i data-ic="undo"></i>Undo</button>
+          <button class="ghost-btn" id="redoBtn" title="Ctrl+Y"><i data-ic="redo"></i>Redo</button>
+          <button class="ghost-btn danger" id="clearPaintBtn">Clear</button>
+          <button class="ghost-btn" id="invertMaskBtn" title="Invert mask"><i data-ic="contrast"></i>Invert</button>
+        </div>
+        <div class="mask-opts" id="maskOpts">
+          <label class="check"><input type="checkbox" id="keepUnmasked" checked> Keep pixels outside the mask identical</label>
+          <div class="row"><label class="lbl">Edge feather <span class="mono" id="featherVal">8</span>px</label>
+            <input type="range" id="feather" min="0" max="48" value="8"></div>
+        </div>
+        <div class="muted small" id="regionHint">Paint the area to change, then describe the change in the prompt.</div>
+      </section>
+
+      <!-- Output -->
+      <section class="card" id="outputCard">
+        <div class="card-head"><span class="card-title">Output</span></div>
+        <label class="toggle" title="Native RGBA output">
+          <input type="checkbox" id="transparent"><span class="track"></span>
+          <span><b>Transparent background</b> <span class="muted small">RGBA PNG</span></span>
+        </label>
+        <div id="sizeBlock">
+          <label class="lbl">Aspect ratio</label>
+          <div class="aspect-grid" id="aspectGrid"></div>
+          <label class="lbl">Resolution</label>
+          <div class="seg" id="mpSeg">
+            <button data-v="0.5">0.5 MP</button>
+            <button class="active" data-v="1">1 MP</button>
+            <button data-v="2">2 MP</button>
+            <button data-v="4">2K · 4 MP</button>
+          </div>
+          <div class="muted small mono" id="sizeReadout">1024 × 1024</div>
+        </div>
+        <label class="check hidden" id="customSizeWrap"><input type="checkbox" id="customSize"> Custom output size (otherwise follows image 1)</label>
+        <label class="lbl">Quality</label>
+        <div class="seg" id="qualitySeg">
+          <button data-v="fast">Fast<small>16</small></button>
+          <button class="active" data-v="balanced">Balanced<small>25</small></button>
+          <button data-v="high">High<small>40</small></button>
+          <button data-v="max">Max<small>50</small></button>
+        </div>
+        <div class="row inline">
+          <label class="lbl">Images</label>
+          <div class="stepper"><button id="countMinus">−</button><span id="countVal">1</span><button id="countPlus">+</button></div>
+        </div>
+
+        <details class="adv" id="advanced">
+          <summary>Advanced</summary>
+          <div class="row inline">
+            <label class="lbl">Seed</label>
+            <div class="seed">
+              <input type="number" id="seed" value="-1" title="-1 = random">
+              <button class="ghost-btn sq" id="seedDice" title="Random seed"><i data-ic="shuffle"></i></button>
+              <button class="ghost-btn sq" id="seedLast" title="Reuse last seed"><i data-ic="reuse"></i></button>
+            </div>
+          </div>
+          <div class="row"><label class="lbl">Steps <span class="mono" id="stepsVal">25</span> <span class="muted small">(overrides quality)</span></label>
+            <input type="range" id="steps" min="4" max="80" value="25"></div>
+          <div class="row"><label class="lbl">CFG <span class="mono" id="cfgVal">1.0</span> <span class="muted small">1 = official & fastest</span></label>
+            <input type="range" id="cfg" min="1" max="8" step="0.5" value="1"></div>
+          <div class="row" id="negWrap"><label class="lbl">Negative prompt <span class="muted small">(only when CFG &gt; 1)</span></label>
+            <textarea id="negative" rows="2" placeholder="blurry, watermark, extra fingers…"></textarea></div>
+          <div class="row two">
+            <div><label class="lbl">Sampler</label><select id="sampler"></select></div>
+            <div><label class="lbl">Scheduler</label><select id="scheduler"></select></div>
+          </div>
+          <div class="row" id="refResWrap"><label class="lbl">Reference resolution <span class="mono" id="refResVal">1024</span> <span class="muted small">(0 = native, 2048 max)</span></label>
+            <input type="range" id="refRes" min="0" max="2048" step="128" value="1024"></div>
+          <label class="check"><input type="checkbox" id="chainMode"> Chain edits: each result becomes the next image 1 (for sequences)</label>
+        </details>
+      </section>
+
+      <div class="go-wrap">
+        <button class="go" id="generateBtn"><span id="goText">Generate</span><span class="go-meta" id="goMeta">Ctrl+Enter</span></button>
+        <button class="stop hidden" id="stopBtn" title="Cancel all"><i data-ic="stop"></i></button>
+      </div>
+    </aside>
+
+    <!-- ============================== STAGE ============================== -->
+    <section class="stage">
+      <div class="stage-bar">
+        <div class="seg compact" id="viewSeg">
+          <button class="active" data-v="result">Result</button>
+          <button data-v="compare" id="compareTab">Compare</button>
+        </div>
+        <div class="seg compact" id="bgSeg" title="Viewport background">
+          <button class="active" data-v="checker" title="Checkerboard"><i data-ic="checker"></i></button>
+          <button data-v="dark" title="Black"><i data-ic="dark"></i></button>
+          <button data-v="light" title="White"><i data-ic="light"></i></button>
+        </div>
+        <div class="meta mono" id="resultMeta"></div>
+        <div class="stage-actions" id="stageActions">
+          <button class="ghost-btn sq" id="actDownload" title="Download"><i data-ic="download"></i></button>
+          <button class="ghost-btn sq" id="actCopy" title="Copy to clipboard"><i data-ic="copy"></i></button>
+          <button class="ghost-btn sq" id="actFav" title="Favorite"><i data-ic="star"></i></button>
+          <button class="ghost-btn" id="actReuse" title="Load this image's prompt and settings"><i data-ic="reuse"></i>Reuse</button>
+          <button class="ghost-btn" id="actRef" title="Add as reference image"><i data-ic="plus"></i>Ref</button>
+          <button class="ghost-btn" id="actTarget" title="Edit this image"><i data-ic="pencil"></i>Edit</button>
+          <button class="ghost-btn" id="actRegion" title="Paint a region to change"><i data-ic="target"></i>Region</button>
+          <button class="ghost-btn" id="actCutout" title="Cut out the subject (transparent PNG)"><i data-ic="scissors"></i>Cutout</button>
+          <button class="ghost-btn sq" id="actSeq" title="Add to animation sequence"><i data-ic="film"></i></button>
+          <button class="ghost-btn sq danger" id="actDelete" title="Delete"><i data-ic="trash"></i></button>
+        </div>
+      </div>
+
+      <div class="viewport bg-checker" id="viewport">
+        <div class="empty" id="emptyState">
+          <h2>Nothing on the table yet</h2>
+          <p>Write a prompt and press <kbd>Ctrl</kbd> <kbd>Enter</kbd>. Drop a photo here to edit it.</p>
+          <div class="starter" id="starters"></div>
+        </div>
+        <div class="img-wrap hidden" id="imgWrap">
+          <div class="frame" id="frame">
+            <img id="mainImg" alt="">
+            <span class="cm tl"></span><span class="cm tr"></span><span class="cm bl"></span><span class="cm br"></span>
+            <div class="cap" id="frameCap"></div>
+          </div>
+        </div>
+        <div class="compare hidden" id="compareWrap">
+          <div class="cmp-box" id="cmpBox">
+            <img id="cmpA" alt=""><img id="cmpB" alt="">
+            <div class="cmp-handle" id="cmpHandle"></div>
+            <span class="cmp-lbl l">Input</span><span class="cmp-lbl r">Result</span>
+          </div>
+        </div>
+        <div class="painter hidden" id="painter">
+          <div class="paint-stack" id="paintStack">
+            <img id="paintBase" alt="">
+            <canvas id="paintCanvas"></canvas>
+            <div class="brush-cursor" id="brushCursor"></div>
+          </div>
+          <div class="paint-empty hidden" id="paintEmpty">Add a target image (drop one, or press Region on any result)</div>
+        </div>
+        <div class="progress hidden" id="progress">
+          <img id="livePreview" alt="" class="hidden">
+          <div class="prog-card">
+            <div class="ring"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16"/><circle id="ringFg" cx="18" cy="18" r="16"/></svg><span id="ringPct">0%</span></div>
+            <div><div id="progStatus">Queued</div><div class="muted small mono" id="progSub"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="seq-bar hidden" id="seqBar">
+        <span class="lbl">Sequence</span>
+        <div class="seq-frames" id="seqFrames"></div>
+        <div class="seq-actions">
+          <select id="seqFps"><option value="2">2 fps</option><option value="4" selected>4 fps</option><option value="8">8 fps</option><option value="12">12 fps</option></select>
+          <select id="seqFmt"><option value="gif">GIF</option><option value="webp">WebP (alpha)</option></select>
+          <label class="check small"><input type="checkbox" id="seqPing"> ping-pong</label>
+          <button class="ghost-btn" id="seqMake"><i data-ic="play"></i>Make animation</button>
+          <button class="ghost-btn danger" id="seqClear">Clear</button>
+        </div>
+      </div>
+
+      <!-- Gallery dock -->
+      <div class="dock">
+        <div class="dock-head">
+          <div class="seg compact" id="galFilter">
+            <button class="active" data-v="all">All</button>
+            <button data-v="fav">Favorites</button>
+            <button data-v="alpha">Transparent</button>
+            <button data-v="queue">Queue</button>
+          </div>
+          <input type="search" id="galSearch" placeholder="Search prompts…">
+          <span class="muted small mono" id="galTotal"></span>
+          <button class="ghost-btn" id="openFolderBtn" title="Open the folder where images are saved"><i data-ic="folder"></i>Open folder</button>
+        </div>
+        <div class="gallery" id="gallery"></div>
+        <div class="queue-list hidden" id="queueList"></div>
+      </div>
+    </section>
+
+    <!-- ============================== AGENT ============================== -->
+    <aside class="agent" id="agentPanel">
+      <div class="agent-head">
+        <div class="agent-head-l">
+          <div class="agent-title"><span id="agentTitle">Agent</span></div>
+          <div class="muted small" id="agentModel">Lutheos</div>
+        </div>
+        <div class="head-actions">
+          <button class="ghost-btn sq" id="agentHistoryBtn" title="Past chats"><i data-ic="clock"></i></button>
+          <button class="ghost-btn" id="agentNew" title="New chat"><i data-ic="plus"></i>New</button>
+          <button class="ghost-btn sq" id="agentClose" title="Close (A)"><i data-ic="x"></i></button>
+        </div>
+        <div class="agent-history hidden" id="agentHistory"></div>
+      </div>
+      <div class="agent-msgs" id="agentMsgs"></div>
+      <div class="agent-compose" id="agentCompose">
+        <div class="drop-hint hidden" id="agentDropHint">Drop images to attach</div>
+        <div class="mention-pop hidden" id="mentionPop"></div>
+        <div class="attach-row" id="attachRow"></div>
+        <textarea id="agentInput" rows="2" placeholder="Ask for an image or an edit. Attach photos, drop them here or paste. Type @ to point at an image."></textarea>
+        <div class="compose-bar">
+          <div class="compose-tools">
+            <input type="file" id="agentFile" accept="image/*" multiple hidden>
+            <button class="ghost-btn sq" id="agentUpload" title="Attach images"><i data-ic="clip"></i></button>
+            <button class="ghost-btn" id="agentAddCurrent" title="Attach the image in the viewport"><i data-ic="plus"></i>Current</button>
+            <button class="ghost-btn" id="agentAddRefs" title="Attach all studio reference images"><i data-ic="plus"></i>Refs</button>
+          </div>
+          <button class="send" id="agentSend">Send</button>
+        </div>
+        <div class="agent-nokey hidden" id="agentNoKey">Add your Lutheos API key in <a href="#" id="openSettingsLink">Settings</a> to use the agent.</div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<!-- ============================== SETTINGS ============================== -->
+<div class="modal hidden" id="settingsModal">
+  <div class="modal-card">
+    <div class="modal-head"><h3>Settings</h3><button class="ghost-btn sq" data-close><i data-ic="x"></i></button></div>
+    <div class="modal-body">
+      <h4>Lutheos agent</h4>
+      <div class="row"><label class="lbl">API key <span class="muted small" id="keyHint"></span></label>
+        <div class="seed"><input type="password" id="setKey" placeholder="lrsk-…" autocomplete="off"><button class="ghost-btn" id="testKey">Test</button></div>
+        <div class="muted small">Stored only in <span class="mono">QwenStudio/data/settings.json</span> on this PC; the browser never receives it back. Get a key at lutheos.com.</div>
+      </div>
+      <div class="row two">
+        <div><label class="lbl">Agent model</label><select id="setModel"></select></div>
+        <div><label class="lbl">Vision model</label><select id="setVision"></select></div>
+      </div>
+      <div class="row inline"><label class="lbl">Max tool steps per message</label><input type="number" id="setMaxSteps" min="2" max="40" style="width:80px"></div>
+      <div class="muted small" id="keyTestOut"></div>
+
+      <h4>Engine (ComfyUI)</h4>
+      <div class="row"><label class="lbl">Diffusion model</label><select id="setUnet"></select></div>
+      <div class="row two">
+        <div><label class="lbl">Weight dtype</label><select id="setDtype"></select></div>
+        <div><label class="lbl">Default steps</label><input type="number" id="setSteps" min="4" max="80"></div>
+      </div>
+      <div class="row"><label class="lbl">Text encoder</label><select id="setClip"></select></div>
+      <div class="row"><label class="lbl">VAE</label><select id="setVae"></select></div>
+      <div class="row two">
+        <div><label class="lbl">Edit KV-cache device</label><select id="setCacheDev"></select></div>
+        <div><label class="lbl">KV-cache precision</label><select id="setCacheDtype"></select></div>
+      </div>
+      <div class="row-btns">
+        <button class="ghost-btn" id="freeVram">Unload models (free VRAM)</button>
+        <a class="ghost-btn" href="/docs" target="_blank"><i data-ic="arrow"></i>REST API docs</a>
+        <a class="ghost-btn" href="/api/tools" target="_blank"><i data-ic="arrow"></i>Agent tools JSON</a>
+      </div>
+    </div>
+    <div class="modal-foot"><button class="go small" id="saveSettings">Save</button></div>
+  </div>
+</div>
+
+<div class="lightbox hidden" id="lightbox"><img id="lbImg" alt=""></div>
+<div class="toasts" id="toasts"></div>
+
+<script src="icons.js?v=3.2.0"></script>
+<script src="app.js?v=3.2.0"></script>
+<script src="agent.js?v=3.2.0"></script>
+</body>
+</html>
